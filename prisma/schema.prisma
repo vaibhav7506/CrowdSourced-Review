@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  OWNER
+}
+
+enum ReviewStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+model User {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  role        UserRole @default(USER)
+  karma       Int      @default(0)
+  trustScore  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reviews           Review[]
+  helpfulVotes      ReviewHelpfulVote[]
+  ownedBusinesses   Business[] @relation("BusinessOwner")
+  ownerResponses    OwnerResponse[]
+}
+
+model Business {
+  id              String   @id @default(cuid())
+  name            String
+  category        String
+  latitude        Float
+  longitude       Float
+  address         String
+  averageRating   Float    @default(0)
+  reviewCount     Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  ownerId         String?
+  owner           User?    @relation("BusinessOwner", fields: [ownerId], references: [id])
+
+  reviews         Review[]
+
+  @@index([category])
+}
+
+model Review {
+  id          String       @id @default(cuid())
+  rating      Int
+  content     String
+  status      ReviewStatus @default(DRAFT)
+
+  valueScore   Int?
+  serviceScore Int?
+  qualityScore Int?
+
+  photos      Json?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+
+  helpfulVotes ReviewHelpfulVote[]
+  ownerResponse OwnerResponse?
+
+  @@index([businessId, status])
+  @@index([userId])
+}
+
+model ReviewHelpfulVote {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id])
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([reviewId, userId])
+}
+
+model OwnerResponse {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reviewId  String @unique
+  review    Review  @relation(fields: [reviewId], references: [id])
+
+  ownerId   String
+  owner     User    @relation(fields: [ownerId], references: [id])
+}
